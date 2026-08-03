@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spirock - Performance Report</title>
+    <!-- TailwindCSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+        }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+        }
+        .status-healthy { color: #10b981; }
+        .status-warning { color: #f59e0b; }
+        .status-critical { color: #ef4444; }
+    </style>
+</head>
+<body class="p-8">
+
+    <div class="max-w-7xl mx-auto">
+
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-10">
+            <div>
+                <h1 class="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-500">Spirock</h1>
+                <p class="text-gray-400 mt-2 text-lg">API Performance Report</p>
+            </div>
+            <div class="text-right glass-panel p-4">
+                <p class="text-sm text-gray-400">Test Type: <span class="text-white font-semibold">{result.testType}</span></p>
+                <p class="text-sm text-gray-400">Duration: <span class="text-white font-semibold">{result.formattedDuration}</span></p>
+                <p class="text-sm text-gray-400">Base URL: <span class="text-white font-semibold">{result.baseUrl}</span></p>
+                <p class="text-sm text-gray-400">Virtual Users: <span class="text-white font-semibold">{result.testRequest.virtualUsers}</span></p>
+            </div>
+        </header>
+
+        <!-- Global Summary -->
+        <section class="mb-10">
+            <h2 class="text-2xl font-semibold mb-4 text-cyan-400">Global Metrics</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="glass-panel p-6 text-center">
+                    <p class="text-gray-400 text-sm mb-2">Total Requests</p>
+                    <p class="text-3xl font-bold">{global.totalRequests}</p>
+                </div>
+                <div class="glass-panel p-6 text-center">
+                    <p class="text-gray-400 text-sm mb-2">Avg Response Time</p>
+                    <p class="text-3xl font-bold">{global.avgResponseTimeFormatted}</p>
+                </div>
+                <div class="glass-panel p-6 text-center">
+                    <p class="text-gray-400 text-sm mb-2">P95 Response Time</p>
+                    <p class="text-3xl font-bold">{global.p95ResponseTimeMs.format('%.2f')} ms</p>
+                </div>
+                <div class="glass-panel p-6 text-center">
+                    <p class="text-gray-400 text-sm mb-2">Error Rate</p>
+                    <p class="text-3xl font-bold {#if global.hasCriticalErrors}status-critical{#else}status-healthy{/if}">{global.errorRateFormatted}</p>
+                </div>
+                <div class="glass-panel p-6 text-center">
+                    <p class="text-gray-400 text-sm mb-2">Throughput</p>
+                    <p class="text-3xl font-bold">{global.throughputFormatted}</p>
+                </div>
+                <div class="glass-panel p-6 text-center">
+                    <p class="text-gray-400 text-sm mb-2">Status</p>
+                    <p class="text-3xl font-bold {#if global.healthStatus == 'HEALTHY'}status-healthy{#else if global.healthStatus == 'WARNING'}status-warning{#else}status-critical{/if}">
+                        {global.healthStatus}
+                    </p>
+                </div>
+                <div class="glass-panel p-6 text-center">
+                    <p class="text-gray-400 text-sm mb-2">Success</p>
+                    <p class="text-3xl font-bold text-green-400">{global.successRequests}</p>
+                </div>
+                <div class="glass-panel p-6 text-center">
+                    <p class="text-gray-400 text-sm mb-2">Failed</p>
+                    <p class="text-3xl font-bold text-red-400">{global.failedRequests}</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Charts -->
+        <section class="mb-10">
+            <h2 class="text-2xl font-semibold mb-4 text-cyan-400">Performance Over Time</h2>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass-panel p-6">
+                    <canvas id="responseTimeChart"></canvas>
+                </div>
+                <div class="glass-panel p-6">
+                    <canvas id="throughputChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Endpoints Detail -->
+        <section class="mb-10">
+            <h2 class="text-2xl font-semibold mb-4 text-cyan-400">Endpoint Details</h2>
+            <div class="glass-panel overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-gray-700 bg-gray-800/50">
+                            <th class="p-4 font-medium text-gray-300">Endpoint</th>
+                            <th class="p-4 font-medium text-gray-300">Requests</th>
+                            <th class="p-4 font-medium text-gray-300">Error Rate</th>
+                            <th class="p-4 font-medium text-gray-300">Avg (ms)</th>
+                            <th class="p-4 font-medium text-gray-300">P50 (ms)</th>
+                            <th class="p-4 font-medium text-gray-300">P95 (ms)</th>
+                            <th class="p-4 font-medium text-gray-300">P99 (ms)</th>
+                            <th class="p-4 font-medium text-gray-300">Req/s</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-700/50">
+                        {#for endpoint in endpoints}
+                        <tr class="hover:bg-gray-800/30 transition-colors">
+                            <td class="p-4">{endpoint.endpointName}</td>
+                            <td class="p-4">{endpoint.totalRequests}</td>
+                            <td class="p-4 {#if endpoint.hasCriticalErrors}text-red-400{#else}text-green-400{/if}">{endpoint.errorRateFormatted}</td>
+                            <td class="p-4">{endpoint.avgResponseTimeFormatted}</td>
+                            <td class="p-4">{endpoint.p50ResponseTimeMs.format('%.2f')}</td>
+                            <td class="p-4">{endpoint.p95ResponseTimeMs.format('%.2f')}</td>
+                            <td class="p-4">{endpoint.p99ResponseTimeMs.format('%.2f')}</td>
+                            <td class="p-4">{endpoint.throughputFormatted}</td>
+                        </tr>
+                        {/for}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="text-center text-gray-500 mt-12 pb-8 border-t border-gray-800 pt-8">
+            <p>Generated by Spirock v1.0.0 - Built with Quarkus & Java 21</p>
+        </footer>
+
+    </div>
+
+    <script>
+        // Chart Config
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.font.family = "'Inter', sans-serif";
+
+        // Data from server
+        const responseTimes = [{#for val in global.responseTimeSeries}{val}{#if val_hasNext},{/if}{/for}];
+        const throughputs = [{#for val in global.throughputSeries}{val}{#if val_hasNext},{/if}{/for}];
+
+        // Labels (just indexes for now)
+        const responseLabels = responseTimes.map((_, i) => i);
+        const throughputLabels = throughputs.map((_, i) => i);
+
+        // Response Time Chart
+        const ctxResponse = document.getElementById('responseTimeChart').getContext('2d');
+        new Chart(ctxResponse, {
+            type: 'line',
+            data: {
+                labels: responseLabels,
+                datasets: [{
+                    label: 'Response Time (ms)',
+                    data: responseTimes,
+                    borderColor: '#06b6d4',
+                    backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Response Time Trend', color: '#e2e8f0' }
+                },
+                scales: {
+                    x: { display: false },
+                    y: { grid: { color: 'rgba(255, 255, 255, 0.1)' } }
+                }
+            }
+        });
+
+        // Throughput Chart
+        const ctxThroughput = document.getElementById('throughputChart').getContext('2d');
+        new Chart(ctxThroughput, {
+            type: 'bar',
+            data: {
+                labels: throughputLabels,
+                datasets: [{
+                    label: 'Requests/s',
+                    data: throughputs,
+                    backgroundColor: '#8b5cf6',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Throughput (Req/s)', color: '#e2e8f0' }
+                },
+                scales: {
+                    x: { display: false },
+                    y: { grid: { color: 'rgba(255, 255, 255, 0.1)' } }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

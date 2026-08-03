@@ -1,0 +1,18 @@
+#!/bin/bash
+# Spirock CLI Wrapper
+# Author: Sékou Sallah Sow <sowsekou@hotmail.com>
+
+# Find the directory where this script is located
+DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
+# Target runner jar
+JAR_FILE="$DIR/spirock-core/target/spirock-core-1.0.0-runner.jar"
+
+if [ ! -f "$JAR_FILE" ]; then
+    echo -e "\033[31mError: Spirock JAR not found at $JAR_FILE\033[0m"
+    echo "Please build the project first by running: ./mvnw clean package"
+    exit 1
+fi
+
+# Execute the jar with all provided arguments
+java -jar "$JAR_FILE" "$@"

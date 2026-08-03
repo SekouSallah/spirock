@@ -1,0 +1,44 @@
+spirock:
+  type: load
+  url: "https://api.example.com"
+  
+  # Authentication Configuration
+  auth:
+    type: oidc
+    keycloakUrl: "https://auth.example.com"
+    keycloakRealm: "master"
+    keycloakClientId: "spirock-client"
+    keycloakClientSecret: "super-secret-key"
+    
+    # Or use Basic Auth
+    # type: basic
+    # username: admin
+    # password: password
+    
+    # Or JWT
+    # type: jwt
+    # jwtToken: "eyJhbG..."
+
+  # Load Testing Configuration
+  load:
+    virtualUsers: 50
+    duration: 60s
+    rampUp: 10s
+    # requests: 1000 # Only for benchmark type
+    thinkTime: 50 # milliseconds between requests
+
+  # Endpoints to test
+  endpoints:
+    - path: "/api/users"
+      method: GET
+      headers:
+        "Accept": "application/json"
+      queryParams:
+        "page": "1"
+        "size": "20"
+        
+    - path: "/api/users"
+      method: POST
+      headers:
+        "Content-Type": "application/json"
+      body: '{"name": "John Doe", "email": "john@example.com"}'
